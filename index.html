@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ocean of Feelings — Boat Game</title>
+<style>
+  *{margin:0; padding:0; box-sizing:border-box;}
+  body{font-family:'Segoe UI',Arial; background:#0A1628; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px;}
+  .card{background:#0F1F3A; max-width:520px; width:100%; border-radius:22px; padding:22px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.5); border:1px solid #1E3A5F;}
+  h1{color:white; font-size:22px;} h1 span{color:#FFD166;}
+  .sub{color:#A9C1D9; font-size:13.5px; line-height:1.6; margin:8px 0 14px;}
+  .top{display:flex; justify-content:space-between; color:white; font-size:13px; font-weight:700; background:#1A2F4A; padding:10px 14px; border-radius:12px; margin-bottom:12px;}
+  #ocean{position:relative; width:100%; height:340px; background:linear-gradient(180deg,#1A3A5F 0%, #0A2A4A 50%, #062033 100%); border-radius:16px; overflow:hidden; border:1px solid #2A4A6A;}
+  .wave{position:absolute; left:0; right:0; height:2px; background:rgba(255,255,255,0.15);}
+  #boat{position:absolute; bottom:14px; left:50%; transform:translateX(-50%); font-size:42px; transition:left 0.15s; z-index:5; filter:drop-shadow(0 4px 8px rgba(0,0,0,0.5));}
+  .item{position:absolute; font-size:26px; z-index:3;}
+  .controls{display:flex; gap:10px; margin-top:14px;}
+  .controls button{flex:1; padding:14px; border-radius:14px; border:none; background:#FFD166; font-size:18px; font-weight:800; cursor:pointer;}
+  .controls button:last-child{background:#7ED6FF;}
+  .whisper{background:#FFF8E6; padding:14px; border-radius:14px; margin-top:14px; font-size:13.5px; line-height:1.6; color:#2B1A2E; text-align:left; display:none;}
+  .btn{background:#FFD166; color:#0A1628; padding:13px; border-radius:14px; font-weight:800; width:100%; border:none; cursor:pointer; margin-top:12px; font-size:14px;}
+  .foot{color:#6A8AA9; font-size:11px; margin-top:12px; letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🌊 Ocean of Feelings <span>⛵</span></h1>
+  <p class="sub">You are a small boat in a big ocean.<br>Collect stars = your hopes. Avoid rocks = your fears.<br>Reach 5 stars to find the lighthouse.</p>
+  <div class="top"><span>⭐ Stars: <span id="score">0</span> / 5</span><span>💛 Lives: <span id="lives">3</span></span></div>
+  <div id="ocean">
+    <div class="wave" style="top:80px;"></div><div class="wave" style="top:160px;"></div><div class="wave" style="top:240px;"></div>
+    <div id="boat">⛵</div>
+  </div>
+  <div class="controls">
+    <button onclick="move(-1)">◀ LEFT</button>
+    <button onclick="move(1)">RIGHT ▶</button>
+  </div>
+  <div class="whisper" id="whisper"></div>
+  <button class="btn" id="startBtn" onclick="startGame()">▶ START SAILING</button>
+  <button class="btn" id="restartBtn" onclick="restartGame()" style="display:none; background:white;">🔄 Sail Again</button>
+  <div class="foot">CREATE. EXPLORE. REPEAT. • MADE BY GAURI</div>
+</div>
+
+<script>
+let pos = 50, score = 0, lives = 3, playing = false, items = [];
+let boatEl = document.getElementById('boat');
+let ocean = document.getElementById('ocean');
+
+const whispers = [
+  "It's okay. Even boats get hit by waves. Keep sailing. 🌊",
+  "A rock doesn't stop the ocean. And it won't stop you either.",
+  "Breathe. The storm will pass. You are still sailing.",
+  "You are stronger than this wave. Keep going."
+];
+
+function move(dir){
+  pos += dir * 12;
+  if(pos < 5) pos = 5;
+  if(pos > 90) pos = 90;
+  boatEl.style.left = pos + "%";
+}
+
+function startGame(){
+  score = 0; lives = 3; pos = 50;
+  document.getElementById('score').innerText = score;
+  document.getElementById('lives').innerText = lives;
+  document.getElementById('startBtn').style.display = "none";
+  document.getElementById('restartBtn').style.display = "none";
+  document.getElementById('whisper').style.display = "none";
+  playing = true;
+  spawnLoop();
+  gameLoop();
+}
+
+function spawnLoop(){
+  if(!playing) return;
+  const isStar = Math.random() > 0.45;
+  const el = document.createElement('div');
+  el.className = 'item';
+  el.innerText = isStar ? '⭐' : '🪨';
+  el.dataset.type = isStar ? 'star' : 'rock';
+  el.style.left = (10 + Math.random()*80) + "%";
+  el.style.top = "0px";
+  ocean.appendChild(el);
+  items.push({el, top:0, left: parseFloat(el.style.left)});
+  setTimeout(spawnLoop, 1200);
+}
+
+function gameLoop(){
+  if(!playing) return;
+  items = items.filter(it => {
+    it.top += 3;
+    it.el.style.top = it.top + "px";
+    // Check collision with boat (boat near bottom)
+    if(it.top > 280 && it.top < 320){
+      let boatLeft = pos;
+      let itemLeft = it.left;
+      if(Math.abs(boatLeft - itemLeft) < 10){
+        if(it.el.dataset.type === 'star'){
+          score++;
+          document.getElementById('score').innerText = score;
+          it.el.remove();
+          if(score >= 5){ winGame(); return false; }
+          return false;
+        } else {
+          lives--;
+          document.getElementById('lives').innerText = lives;
+          showWhisper();
+          it.el.remove();
+          if(lives <= 0){ loseGame(); return false; }
+          return false;
+        }
+      }
+    }
+    if(it.top > 340){ it.el.remove(); return false; }
+    return true;
+  });
+  requestAnimationFrame(gameLoop);
+}
+
+function showWhisper(){
+  const w = document.getElementById('whisper');
+  w.style.display = "block";
+  w.innerText = whispers[Math.floor(Math.random()*whispers.length)];
+}
+
+function winGame(){
+  playing = false;
+  document.getElementById('whisper').style.display = "block";
+  document.getElementById('whisper').innerHTML = "<b>🗼 You reached the Lighthouse!</b><br>You collected 5 stars. You are stronger than the ocean. You made it, Gauri would be proud of you. 💛";
+  document.getElementById('restartBtn').style.display = "block";
+}
+
+function loseGame(){
+  playing = false;
+  document.getElementById('whisper').style.display = "block";
+  document.getElementById('whisper').innerHTML = "<b>Your boat needs rest...</b><br>But listen — even the best sailors get hit by waves. Rest, breathe, and sail again. The ocean is still waiting for you.";
+  document.getElementById('restartBtn').style.display = "block";
+}
+
+function restartGame(){
+  items.forEach(it => it.el.remove());
+  items = [];
+  startGame();
+}
+
+// Keyboard controls
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowLeft') move(-1);
+  if(e.key === 'ArrowRight') move(1);
+});
+</script>
+</body>
+</html>
